@@ -1,0 +1,73 @@
+name: Release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit or tag to put live (use an older one to roll back)
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Test and build
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - run: npm test
+      - run: npm run build
+        env:
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  production:
+    name: Deploy to production
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # The approval gate lives on this environment, in the repo settings.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Confirm the new build is live
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl -fsS "${URL%/}/version.json?try=$attempt" | grep -q "$SHA"; then
+              echo "Live: $SHA"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Production is not serving $SHA"
+          exit 1
