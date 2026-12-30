@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Release Ready</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-status="no-go">
+  <main>
+    <h1>Release Ready</h1>
+    <section class="verdict" aria-live="polite">
+      <p id="verdict">No-go</p>
+      <p id="detail"></p>
+    </section>
+    <ul id="checks"></ul>
+    <button id="reset" type="button">Start a new release</button>
+    <footer>Live build: <span id="version">checking</span></footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
